@@ -1,5 +1,9 @@
 # LibreAffiche
 
+LibreAffiche est une web app (ou tend à l'être) permettant de traquer sa campagne d'affichage.
+<img width="1902" height="903" alt="image" src="https://github.com/user-attachments/assets/056745a5-96f1-4217-911a-8a83877fd12a" />
+
+
 ## Installation
 
 Copier les fichiers JS dans le dossier où se trouvait votre `map.js` original et le CSS à la place de `map.css`. L'arborescence `app/static/js/` et `app/static/css/` est **proposée** : si votre dépôt utilise une autre structure, conserver la vôtre. Les imports JS (`./api.js`, etc.) supposent que les six modules soient dans le **même dossier**.
