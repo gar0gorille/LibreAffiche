@@ -46,8 +46,7 @@ def test_create_panel_event(
         panel_id,
         event_type,
         comment=None,
-        source="user",
-        source_id=None,
+        **kwargs,
     ):
         assert panel_id == PANEL_ID
         assert event_type == "COVERED"

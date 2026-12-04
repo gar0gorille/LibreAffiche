@@ -8,7 +8,7 @@ from pydantic import BaseModel
 
 # IMPORTANT : ces valeurs sont échangées telles quelles entre l'API et le JS.
 # Un événement décrit un signalement, pas le statut d'existence du panneau
-# stocké dans panels.status (par exemple « AVAILABLE »).
+# stocké dans panels.status (par exemple « EXISTS »).
 # Si cette liste évolue, mettre aussi à jour les choix/couleurs du frontend.
 EventType = Literal[
     "POSTER_ADDED",        # Une nouvelle affiche a été collée.
@@ -29,6 +29,8 @@ class PanelEventCreate(BaseModel):
 
     event_type: EventType
     comment: str | None = None  # Facultatif ; une chaîne vide reste acceptée.
+    # Sujet de l'affiche ("Meeting 12 mai"...), surtout utile pour POSTER_ADDED.
+    purpose: str | None = None
 
 
 class PanelEventResponse(BaseModel):
@@ -39,5 +41,6 @@ class PanelEventResponse(BaseModel):
     created_at: datetime
     event_type: EventType
     comment: str | None
+    purpose: str | None = None
     source_id: str | None
     source: str | None

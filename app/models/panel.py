@@ -1,83 +1,90 @@
-"""Modèle SQLAlchemy/PostGIS d'un panneau d'affichage libre.
+"""SQLAlchemy/PostGIS model of a place where posters can be put up.
 
-ATTENTION à la différence entre :
-- ``status`` : état administratif/physique du *panneau* (ex. AVAILABLE) ;
-- ``panel_events.event_type`` : état observé des *affiches* (ex. COVERED).
+Two separate notions:
+- the columns here describe the *place* (does it exist, is it legal,
+  is it easy to reach). Users can edit them.
+- ``panel_events`` describes the *posters* on it (added, covered...).
 
-La couleur MapLibre dépend du dernier ``event_type``, pas automatiquement de
-``status``. Le repository et le mapper transmettent le dernier événement.
-
-Toute modification de la structure SQL nécessite une migration Alembic.
+Any change to this file needs an Alembic migration.
 """
 
 from datetime import datetime
 
 from geoalchemy2 import Geometry
 from geoalchemy2.elements import WKBElement
-from sqlalchemy import Float, ForeignKey, String, Text, UniqueConstraint, func
+from sqlalchemy import (
+    CheckConstraint,
+    Float,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+    func,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
+from app.enums import Access, Legality, PanelStatus, PlaceType, check_in
 
 
 class Panel(Base):
-    """Un panneau physique référencé sur la carte."""
-
     __tablename__ = "panels"
 
     __table_args__ = (
-        # Pour les données importées, le couple (source, source_id) identifie
-        # une entrée dans le jeu de données source et évite de la réimporter.
-        # PostgreSQL autorise plusieurs NULL dans source_id : cela permet
-        # d'ajouter plusieurs panneaux manuels avec source_id=None.
-        # ATTENTION : cela ne remplace pas le contrôle spatial à 5 mètres.
-        UniqueConstraint(
-            "source",
-            "source_id",
-            name="uq_panels_source_source_id",
-        ),
+        # (source, source_id) identifies a row of an imported dataset, so the
+        # same import can't be loaded twice. Several NULL source_id are
+        # allowed: panels added by users have none.
+        UniqueConstraint("source", "source_id", name="uq_panels_source_source_id"),
+        # The database refuses any value outside the enums, even if a script
+        # bypasses the API.
+        CheckConstraint(check_in("status", PanelStatus), name="ck_panels_status"),
+        CheckConstraint(check_in("place_type", PlaceType), name="ck_panels_place_type"),
+        CheckConstraint(check_in("legality", Legality), name="ck_panels_legality"),
+        CheckConstraint(check_in("access", Access), name="ck_panels_access"),
+        CheckConstraint("poster_capacity > 0", name="ck_panels_poster_capacity_positive"),
     )
 
-    # UUID4 sérialisé en chaîne, comme dans le repository add_panel().
+    # UUID4 as text. Imported panels get one too (see scripts/).
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
 
-    address: Mapped[str | None] = mapped_column(Text, nullable=True)
-    address_complement: Mapped[str | None] = mapped_column(Text, nullable=True)
+    address: Mapped[str | None] = mapped_column(Text)
+    address_complement: Mapped[str | None] = mapped_column(Text)
 
-    # Coordonnées géographiques du panneau en PostGIS : (longitude, latitude).
-    # L'index spatial accélère les recherches dans l'emprise de la carte.
+    # (longitude, latitude) in WGS84. Spatial index for map bounding boxes.
     location: Mapped[WKBElement] = mapped_column(
         Geometry(geometry_type="POINT", srid=4326, spatial_index=True),
         nullable=False,
     )
 
-    # Surface en m² : le Float correspond au schéma Pydantic (float | None).
-    # Vérifier séparément le type réel en base si d'anciennes migrations
-    # avaient créé cette colonne en INTEGER.
-    surface_m2: Mapped[float | None] = mapped_column(Float, nullable=True)
+    surface_m2: Mapped[float | None] = mapped_column(Float)
+    # How many posters fit side by side. NULL = not known yet.
+    poster_capacity: Mapped[int | None] = mapped_column(Integer)
 
-    # Valeur par défaut appliquée par PostgreSQL en l'absence de statut.
-    # Le repository add_panel() indique explicitement 'AVAILABLE'.
+    # Description of the place. Plain strings in SQL; allowed values come
+    # from app.enums and are enforced by the CHECK constraints above.
     status: Mapped[str] = mapped_column(
-        String(20),
-        nullable=False,
-        server_default="UNKNOWN",
+        String(20), nullable=False, server_default=PanelStatus.UNKNOWN
+    )
+    place_type: Mapped[str] = mapped_column(
+        String(20), nullable=False, server_default=PlaceType.PANEL
+    )
+    legality: Mapped[str] = mapped_column(
+        String(20), nullable=False, server_default=Legality.UNKNOWN
+    )
+    access: Mapped[str] = mapped_column(
+        String(20), nullable=False, server_default=Access.UNKNOWN
     )
 
-    source_id: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # Where the row comes from: "user" or the name of an imported dataset.
+    source_id: Mapped[str | None] = mapped_column(Text)
     source: Mapped[str] = mapped_column(String(100), nullable=False)
 
-    # Une commune doit exister pour chaque panneau (intégrité référentielle).
-    # Le type SQL est récupéré via la clé étrangère communes.code (String(5)).
     commune_code: Mapped[str] = mapped_column(
-        ForeignKey("communes.code"),
-        nullable=False,
+        ForeignKey("communes.code"), nullable=False
     )
 
-    # Horodatage fourni par PostgreSQL, jamais par le navigateur.
-    # Le type DateTime est laissé inchangé par rapport au modèle initial.
-    # Avant de le passer en timezone=True, comparer au type réel de la colonne.
+    # Set by PostgreSQL, never by the browser.
     created_at: Mapped[datetime] = mapped_column(
-        server_default=func.now(),
-        nullable=False,
+        server_default=func.now(), nullable=False
     )

@@ -1,8 +1,7 @@
-"""Schémas Pydantic des panneaux et de leur représentation GeoJSON.
+"""Pydantic schemas of panels: request bodies and responses (detail + GeoJSON).
 
-Le frontend MapLibre consomme principalement `PanelFeatureCollection`.
-Les noms des champs constituent un contrat entre le backend et le JS :
-les modifier nécessite également de modifier les mappers et le frontend.
+Field names are a contract with the JavaScript frontend: renaming one means
+updating the mapper and the frontend too.
 """
 
 from datetime import datetime
@@ -11,24 +10,19 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
 
+from app.enums import Access, Legality, PanelStatus, PlaceType
 from app.schemas.panel_event import EventType
 
 
 class PointGeometry(BaseModel):
-    """Géométrie GeoJSON Point, toujours au format [longitude, latitude]."""
+    """GeoJSON Point, always [longitude, latitude]."""
 
     type: Literal["Point"] = "Point"
-    # GeoJSON Point 2D : exactement 2 coordonnées, dans cet ordre.
     coordinates: list[float] = Field(min_length=2, max_length=2)
 
     @field_validator("coordinates")
     @classmethod
     def validate_coordinates(cls, value: list[float]) -> list[float]:
-        """Refuse les points hors WGS84 ou contenant NaN / l'infini.
-
-        En cas d'erreur sur une réponse API, vérifier d'abord le mapper qui
-        transforme la géométrie PostGIS en [longitude, latitude].
-        """
         lon, lat = value
         if not (isfinite(lon) and isfinite(lat)):
             raise ValueError("Les coordonnées doivent être des nombres finis")
@@ -39,22 +33,25 @@ class PointGeometry(BaseModel):
         return value
 
 
-class PanelProperties(BaseModel):
-    """Attributs d'un panneau dans `Feature.properties` (GeoJSON)."""
+class PlaceInfo(BaseModel):
+    """Description of the place, shared by both response formats."""
 
-    id: str  # Identifiant du panneau ; utilisé aussi par MapLibre (promoteId).
+    status: PanelStatus
+    place_type: PlaceType
+    legality: Legality
+    access: Access
+    poster_capacity: int | None
+
+
+class PanelProperties(PlaceInfo):
+    """`Feature.properties` in the GeoJSON sent to the map."""
+
+    id: str  # Also used by MapLibre (promoteId).
     address: str | None
     address_complement: str | None
     surface_m2: float | None
 
-    # Statut historique / d'existence du panneau en base.
-    # NE PAS confondre avec `latest_event_type`, qui pilote la couleur de
-    # l'affichage selon le dernier signalement.
-    status: str
-
-    # Ces champs sont facultatifs pour les panneaux sans signalement.
-    # Attention : les déclarer ici ne suffit pas à les remplir !
-    # Le repository + le mapper doivent récupérer le dernier événement.
+    # Latest poster event, null when the panel has none yet.
     latest_event_type: EventType | None = None
     latest_event_created_at: datetime | None = None
 
@@ -62,25 +59,23 @@ class PanelProperties(BaseModel):
 
 
 class PanelFeature(BaseModel):
-    """Une entité GeoJSON de type Feature."""
-
     type: Literal["Feature"] = "Feature"
     geometry: PointGeometry
     properties: PanelProperties
 
 
 class PanelFeatureCollection(BaseModel):
-    """Réponse GeoJSON de GET /panels/ pour l'emprise de la carte."""
+    """GET /panels/ response. An empty `features` list is valid."""
 
     type: Literal["FeatureCollection"] = "FeatureCollection"
-    features: list[PanelFeature]  # [] est valide si aucun panneau n'est trouvé.
+    features: list[PanelFeature]
 
 
 class PanelCreate(BaseModel):
-    """Données envoyées lors de l'ajout d'un panneau.
+    """POST /panels/ body.
 
-    La commune est déduite des coordonnées côté serveur ; les autres champs
-    (id, statut, source, date) sont déterminés côté backend.
+    The commune is found from the coordinates; id, status, source and date
+    are set by the backend. The place fields default to "unknown".
     """
 
     longitude: float = Field(ge=-180, le=180, allow_inf_nan=False)
@@ -88,12 +83,42 @@ class PanelCreate(BaseModel):
 
     address: str | None = None
     address_complement: str | None = None
-    # La surface saisie doit être positive. Une valeur absente est autorisée.
     surface_m2: float | None = Field(default=None, gt=0, allow_inf_nan=False)
+    poster_capacity: int | None = Field(default=None, gt=0)
+
+    place_type: PlaceType = PlaceType.PANEL
+    legality: Legality = Legality.UNKNOWN
+    access: Access = Access.UNKNOWN
 
 
-class PanelResponse(BaseModel):
-    """Réponse détaillée d'un panneau, distincte du format GeoJSON Feature."""
+class PanelUpdate(BaseModel):
+    """PATCH /panels/{id} body: send only the fields to change.
+
+    The API uses `model_dump(exclude_unset=True)`, so a field that is absent
+    is left untouched, while a field sent as null is set to NULL.
+    """
+
+    status: PanelStatus | None = None
+    place_type: PlaceType | None = None
+    legality: Legality | None = None
+    access: Access | None = None
+    poster_capacity: int | None = Field(default=None, gt=0)
+
+    @field_validator("status", "place_type", "legality", "access")
+    @classmethod
+    def not_null(cls, value):
+        """These columns are NOT NULL in SQL: refuse an explicit null.
+
+        (The validator only runs on fields the client actually sent.)
+        To "forget" a status, legality or access, send "UNKNOWN" instead.
+        """
+        if value is None:
+            raise ValueError("ne peut pas être null")
+        return value
+
+
+class PanelResponse(PlaceInfo):
+    """GET /panels/{id}, POST and PATCH response."""
 
     id: str
 
@@ -103,10 +128,9 @@ class PanelResponse(BaseModel):
     location: PointGeometry
 
     surface_m2: float | None
-    status: str  # Statut du panneau en base, pas forcément celui du dernier event.
 
     source_id: str | None
     source: str
 
     commune_code: str
-    created_at: datetime  # Le repository/mapper doit fournir ce champ.
+    created_at: datetime

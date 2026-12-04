@@ -24,7 +24,11 @@ def panel():
         "address": "2 Rue Charles Gounod",
         "address_complement": None,
         "surface_m2": 2.5,
-        "status": "AVAILABLE",
+        "status": "EXISTS",
+        "place_type": "PANEL",
+        "legality": "LEGAL",
+        "access": "EASY",
+        "poster_capacity": 4,
         "source_id": None,
         "source": "user",
         "commune_code": "59512",
@@ -36,7 +40,7 @@ def test_panel_to_response_matches_schema(panel):
     response = panel_to_response(panel)
     validated = PanelResponse.model_validate(response)
     assert validated.location.coordinates == [3.165, 50.69]
-    assert validated.status == "AVAILABLE"
+    assert validated.status == "EXISTS"
 
 
 def test_new_panel_without_event_is_valid_geojson(panel):
@@ -53,7 +57,7 @@ def test_last_event_is_exposed_for_map_color(panel):
     panel["latest_event_created_at"] = datetime(2026, 10, 10, tzinfo=timezone.utc)
     feature = panel_to_feature(panel)
     assert feature["properties"]["latest_event_type"] == "COVERED"
-    assert feature["properties"]["status"] == "AVAILABLE"
+    assert feature["properties"]["status"] == "EXISTS"
     assert feature["geometry"]["coordinates"] == [3.165, 50.69]
 
 

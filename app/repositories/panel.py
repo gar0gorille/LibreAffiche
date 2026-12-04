@@ -1,13 +1,45 @@
+from uuid import uuid4
+
 from sqlalchemy import text
 
 from app.database import engine
-
-from uuid import uuid4
-
 from app.repositories.commune import get_commune
 
 
 DUPLICATE_DISTANCE_M = 5
+
+# Columns returned for a panel, shared by every SELECT / RETURNING below so
+# that all functions return the same dictionary keys.
+# Use with the table alias "p": FROM panels AS p.
+PANEL_COLUMNS = """
+    p.id,
+    p.address,
+    p.address_complement,
+    ST_X(p.location) AS longitude,
+    ST_Y(p.location) AS latitude,
+    p.surface_m2,
+    p.poster_capacity,
+    p.status,
+    p.place_type,
+    p.legality,
+    p.access,
+    p.source_id,
+    p.source,
+    p.commune_code,
+    p.created_at
+"""
+
+# Columns a user may change with update_panel(). This whitelist is what makes
+# the dynamic UPDATE safe: a column name can't be passed as an SQL parameter,
+# so it is pasted into the query text, and therefore must never come from
+# the client without being checked against this set.
+UPDATABLE_COLUMNS = {
+    "status",
+    "place_type",
+    "legality",
+    "access",
+    "poster_capacity",
+}
 
 
 def find_nearby_panel(
@@ -61,6 +93,10 @@ def add_panel(
     address: str | None = None,
     address_complement: str | None = None,
     surface_m2: float | None = None,
+    poster_capacity: int | None = None,
+    place_type: str = "PANEL",
+    legality: str = "UNKNOWN",
+    access: str = "UNKNOWN",
     source: str = "user",
     source_id: str | None = None,
 ):
@@ -72,6 +108,7 @@ def add_panel(
         - latitude
 
     The commune is automatically determined from the coordinates.
+    A panel added by a user is on the ground, so its status is EXISTS.
     """
 
     # Basic coordinate validation
@@ -97,16 +134,18 @@ def add_panel(
     if commune is None:
         raise ValueError(f"No commune found for coordinates ({lon}, {lat})")
 
-    panel_id = str(uuid4())
-
-    query = text("""
-        INSERT INTO panels (
+    query = text(f"""
+        INSERT INTO panels AS p (
             id,
             address,
             address_complement,
             location,
             surface_m2,
+            poster_capacity,
             status,
+            place_type,
+            legality,
+            access,
             source_id,
             source,
             commune_code
@@ -120,12 +159,16 @@ def add_panel(
                 4326
             ),
             :surface_m2,
-            'AVAILABLE',
+            :poster_capacity,
+            'EXISTS',
+            :place_type,
+            :legality,
+            :access,
             :source_id,
             :source,
             :commune_code
         )
-        RETURNING id, created_at
+        RETURNING {PANEL_COLUMNS}
     """)
 
     # begin() automatically commits if everything succeeds,
@@ -135,12 +178,16 @@ def add_panel(
             conn.execute(
                 query,
                 {
-                    "id": panel_id,
+                    "id": str(uuid4()),
                     "lon": lon,
                     "lat": lat,
                     "address": address,
                     "address_complement": address_complement,
                     "surface_m2": surface_m2,
+                    "poster_capacity": poster_capacity,
+                    "place_type": place_type,
+                    "legality": legality,
+                    "access": access,
                     "source_id": source_id,
                     "source": source,
                     "commune_code": commune["code"],
@@ -150,43 +197,19 @@ def add_panel(
             .one()
         )
 
-    return {
-        "id": panel_id,
-        "longitude": lon,
-        "latitude": lat,
-        "address": address,
-        "address_complement": address_complement,
-        "surface_m2": surface_m2,
-        "status": "AVAILABLE",
-        "source_id": source_id,
-        "source": source,
-        "created_at": row["created_at"],
-        "commune_code": commune["code"],
-        "commune_name": commune["nom"],
-    }
+    return {**row, "commune_name": commune["nom"]}
 
 
 def get_panel(panel_id: str):
     """
-    Return one panel from its ID.
+    Return one panel from its ID, or None.
     """
 
-    query = text("""
-        SELECT
-            id,
-            address,
-            address_complement,
-            ST_X(location) AS longitude,
-            ST_Y(location) AS latitude,
-            surface_m2,
-            status,
-            source_id,
-            source,
-            commune_code,
-            created_at
-        FROM panels
-        WHERE id = :panel_id
-        """)
+    query = text(f"""
+        SELECT {PANEL_COLUMNS}
+        FROM panels AS p
+        WHERE p.id = :panel_id
+    """)
 
     with engine.connect() as conn:
         row = (
@@ -204,26 +227,64 @@ def get_panel(panel_id: str):
     return dict(row)
 
 
+def update_panel(panel_id: str, changes: dict):
+    """
+    Change some columns of a panel and return the updated panel,
+    or None if no panel has this ID.
+
+    `changes` maps column names to new values, e.g. {"status": "GONE"}.
+    Only the given columns are modified.
+    """
+
+    unknown = set(changes) - UPDATABLE_COLUMNS
+    if unknown:
+        # A programming error (the API schema should prevent it), not a user
+        # error: fail loudly instead of silently ignoring the fields.
+        raise ValueError(f"Columns not updatable: {sorted(unknown)}")
+
+    if not changes:
+        # Nothing to change: an UPDATE with an empty SET is invalid SQL.
+        return get_panel(panel_id)
+
+    # {"status": "GONE", "access": "HARD"} -> "status = :status, access = :access"
+    # Column names come from the whitelist above; the values stay parameters.
+    set_clause = ", ".join(f"{column} = :{column}" for column in changes)
+
+    # UPDATE ... RETURNING: modify and read back in a single query. If the ID
+    # doesn't exist, no row is updated and nothing is returned (-> None).
+    query = text(f"""
+        UPDATE panels AS p
+        SET {set_clause}
+        WHERE p.id = :panel_id
+        RETURNING {PANEL_COLUMNS}
+    """)
+
+    with engine.begin() as conn:
+        row = (
+            conn.execute(query, {**changes, "panel_id": panel_id})
+            .mappings()
+            .first()
+        )
+
+    if row is None:
+        return None
+
+    return dict(row)
+
+
 def get_panels_in_bbox(
     min_lon: float,
     min_lat: float,
     max_lon: float,
     max_lat: float,
 ):
-    query = text("""
-        SELECT
-            p.id,
-            p.address,
-            p.address_complement,
-            ST_X(p.location) AS longitude,
-            ST_Y(p.location) AS latitude,
-            p.surface_m2,
-            p.status,
-            p.source_id,
-            p.source,
-            p.commune_code,
-            p.created_at,
+    """
+    Return the panels inside a bounding box, each with its latest event.
+    """
 
+    query = text(f"""
+        SELECT
+            {PANEL_COLUMNS},
             latest_event.event_type AS latest_event_type,
             latest_event.created_at AS latest_event_created_at
 

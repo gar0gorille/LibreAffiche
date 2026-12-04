@@ -50,8 +50,7 @@ def test_create_panel(
         address=None,
         address_complement=None,
         surface_m2=None,
-        source="user",
-        source_id=None,
+        **kwargs,
     ):
         return {
             **fake_panel,
@@ -182,7 +181,7 @@ def test_get_panels_in_bbox(
     }
 
     assert feature["properties"]["id"] == fake_panel["id"]
-    assert feature["properties"]["status"] == "AVAILABLE"
+    assert feature["properties"]["status"] == "EXISTS"
 
 
 def test_bbox_invalid_longitude(client):

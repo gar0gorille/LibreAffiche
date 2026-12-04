@@ -18,7 +18,7 @@ def test_panel_to_feature_contains_latest_event(fake_panel):
     properties = feature["properties"]
 
     assert properties["id"] == fake_panel["id"]
-    assert properties["status"] == "AVAILABLE"
+    assert properties["status"] == "EXISTS"
 
     assert properties["latest_event_type"] == "COVERED"
     assert (

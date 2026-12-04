@@ -1,23 +1,21 @@
-from sqlalchemy import text
-
+from typing import get_args
 from uuid import uuid4
 
-from app.database import engine
+from sqlalchemy import text
 
-VALID_EVENTS = {
-    "POSTER_ADDED",
-    "VISIBLE",
-    "COVERED",
-    "PARTIALLY_COVERED",
-    "EMPTY",
-    "POSTER_REMOVED",
-}
+from app.database import engine
+from app.schemas.panel_event import EventType
+
+# get_args() reads the values out of the Literal[...]: one single list to
+# maintain, in app/schemas/panel_event.py.
+VALID_EVENTS = set(get_args(EventType))
 
 
 def add_panel_event(
     panel_id: str,
     event_type: str,
     comment: str | None = None,
+    purpose: str | None = None,
     source: str = "user",
     source_id: str | None = None,
 ):
@@ -40,6 +38,7 @@ def add_panel_event(
             panel_id,
             event_type,
             comment,
+            purpose,
             source_id,
             source
         )
@@ -48,6 +47,7 @@ def add_panel_event(
             :panel_id,
             :event_type,
             :comment,
+            :purpose,
             :source_id,
             :source
         )
@@ -62,6 +62,7 @@ def add_panel_event(
                 "panel_id": panel_id,
                 "event_type": event_type,
                 "comment": comment,
+                "purpose": purpose,
                 "source_id": source_id,
                 "source": source,
             },
@@ -73,6 +74,7 @@ def add_panel_event(
         "event_type": event_type,
         "created_at": created_at,
         "comment": comment,
+        "purpose": purpose,
         "source_id": source_id,
         "source": source,
     }
@@ -91,6 +93,7 @@ def get_panel_history(panel_id: str):
             created_at,
             event_type,
             comment,
+            purpose,
             source_id,
             source
         FROM panel_events
@@ -125,6 +128,7 @@ def get_latest_panel_event(panel_id: str):
             created_at,
             event_type,
             comment,
+            purpose,
             source_id,
             source
         FROM panel_events

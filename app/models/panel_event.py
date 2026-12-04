@@ -53,6 +53,10 @@ class PanelEvent(Base):
     event_type: Mapped[str] = mapped_column(String(30), nullable=False)
 
     comment: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+    # What the poster is about ("Meeting 12 mai", "Programme"...).
+    # Mostly useful on POSTER_ADDED events; free text for now.
+    purpose: Mapped[str | None] = mapped_column(Text, nullable=True)
     source_id: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     # Dans ce modèle, la source est obligatoire ; le repository utilise

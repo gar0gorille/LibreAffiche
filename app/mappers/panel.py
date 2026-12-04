@@ -26,6 +26,14 @@ def _point_geometry(panel: Mapping[str, Any]) -> dict[str, Any]:
     }
 
 
+# Description of the place, identical in both formats.
+PLACE_FIELDS = ("status", "place_type", "legality", "access", "poster_capacity")
+
+
+def _place_info(panel: Mapping[str, Any]) -> dict[str, Any]:
+    return {field: panel[field] for field in PLACE_FIELDS}
+
+
 def panel_to_response(panel: Mapping[str, Any]) -> dict[str, Any]:
     """Convertit une ligne de panneau en données pour ``PanelResponse``.
 
@@ -41,7 +49,7 @@ def panel_to_response(panel: Mapping[str, Any]) -> dict[str, Any]:
         "address_complement": panel["address_complement"],
         "location": _point_geometry(panel),
         "surface_m2": panel["surface_m2"],
-        "status": panel["status"],
+        **_place_info(panel),
         "source_id": panel["source_id"],
         "source": panel["source"],
         "commune_code": panel["commune_code"],
@@ -71,7 +79,7 @@ def panel_to_feature(panel: Mapping[str, Any]) -> dict[str, Any]:
             "address": panel["address"],
             "address_complement": panel["address_complement"],
             "surface_m2": panel["surface_m2"],
-            "status": panel["status"],
+            **_place_info(panel),
             "latest_event_type": panel.get("latest_event_type"),
             "latest_event_created_at": panel.get("latest_event_created_at"),
             "commune_code": panel["commune_code"],

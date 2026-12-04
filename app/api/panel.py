@@ -10,8 +10,18 @@ Séparation des responsabilités :
 from fastapi import APIRouter, HTTPException, Path, Query, status
 
 from app.mappers.panel import panel_to_response, panels_to_feature_collection
-from app.repositories.panel import add_panel, get_panel, get_panels_in_bbox
-from app.schemas.panel import PanelCreate, PanelFeatureCollection, PanelResponse
+from app.repositories.panel import (
+    add_panel,
+    get_panel,
+    get_panels_in_bbox,
+    update_panel,
+)
+from app.schemas.panel import (
+    PanelCreate,
+    PanelFeatureCollection,
+    PanelResponse,
+    PanelUpdate,
+)
 
 
 router = APIRouter(prefix="/panels", tags=["panels"])
@@ -42,6 +52,10 @@ def create_panel(panel: PanelCreate):
             address=panel.address,
             address_complement=panel.address_complement,
             surface_m2=panel.surface_m2,
+            poster_capacity=panel.poster_capacity,
+            place_type=panel.place_type,
+            legality=panel.legality,
+            access=panel.access,
         )
     except ValueError as exc:
         error = str(exc)
@@ -116,6 +130,36 @@ def read_panel(
     Les valeurs sont passées au SQL comme paramètres, jamais concaténées.
     """
     panel = get_panel(panel_id)
+    if panel is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Panel not found",
+        )
+
+    return panel_to_response(panel)
+
+
+@router.patch(
+    "/{panel_id}",
+    response_model=PanelResponse,
+    summary="Modifier la description d'un panneau",
+)
+def update_panel_route(
+    changes: PanelUpdate,
+    panel_id: str = Path(description="Identifiant d'un panneau en base"),
+):
+    """Modifie seulement les champs envoyés, par ex. ``{"status": "GONE"}``.
+
+    - champ absent du corps : inchangé ;
+    - corps vide ``{}`` : rien ne change, le panneau est renvoyé tel quel ;
+    - valeur hors des enums ou null sur un champ obligatoire : 422 ;
+    - panneau inexistant : 404.
+    """
+    # exclude_unset: only the fields present in the JSON body.
+    # mode="json": enums become plain strings ("GONE") for the SQL driver.
+    fields = changes.model_dump(exclude_unset=True, mode="json")
+
+    panel = update_panel(panel_id, fields)
     if panel is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,

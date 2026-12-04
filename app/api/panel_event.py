@@ -53,6 +53,7 @@ def create_panel_event(
         panel_id=panel_id,
         event_type=panel_event.event_type,
         comment=panel_event.comment,
+        purpose=panel_event.purpose,
     )
 
 
