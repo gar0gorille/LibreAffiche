@@ -1,0 +1,31 @@
+{% extends "auth_base.html" %}
+
+{% block title %}Créer un compte{% endblock %}
+{% block heading %}Rejoindre l'équipe{% endblock %}
+{% block intro %}Crée ton compte avec le code d'invitation reçu.{% endblock %}
+{% block endpoint %}/auth/register{% endblock %}
+
+{% block fields %}
+<div class="field">
+    <label for="code">Code d'invitation</label>
+    {# Jinja escapes {{ code }} automatically: no HTML injection via the link. #}
+    <input id="code" name="code" type="text" value="{{ code }}" placeholder="XXXX-XXXX"
+           autocapitalize="characters" autocomplete="off" spellcheck="false" required>
+</div>
+<div class="field">
+    <label for="username">Nom d'utilisateur</label>
+    <input id="username" name="username" type="text" autocomplete="username"
+           autocapitalize="none" spellcheck="false" minlength="3" maxlength="30"
+           pattern="[\w\-]{3,30}" required>
+    <small class="field-hint">3 à 30 caractères : lettres, chiffres, _ ou -</small>
+</div>
+<div class="field">
+    <label for="password">Mot de passe</label>
+    <input id="password" name="password" type="password" autocomplete="new-password"
+           minlength="8" maxlength="128" required>
+    <small class="field-hint">8 caractères minimum</small>
+</div>
+{% endblock %}
+
+{% block submit %}Créer mon compte{% endblock %}
+{% block footer %}Déjà un compte ? <a href="/login">Se connecter</a>{% endblock %}

@@ -14,16 +14,32 @@
     <link rel="stylesheet" href="/static/css/map.css">
 </head>
 
-<body>
+{# The signed-in user, for the JS (Jinja escapes these values). #}
+<body data-username="{{ user.username }}" data-role="{{ user.role }}">
     <header class="topbar">
         <a class="brand" href="/" aria-label="LibreAffiche, accueil">
             <span class="brand-mark" aria-hidden="true"></span>
             <span class="brand-name">Libre<span>Affiche</span></span>
         </a>
-        <div class="legend-wrap">
-            <button id="legend-button" class="topbar-button" type="button"
-                    aria-expanded="false" aria-controls="legend">Légende</button>
-            <div id="legend" class="legend" hidden></div>
+        <div class="topbar-actions">
+            <div class="legend-wrap">
+                <button id="legend-button" class="topbar-button" type="button"
+                        aria-expanded="false" aria-controls="legend">Légende</button>
+                <div id="legend" class="legend" hidden></div>
+            </div>
+            <div class="menu-wrap">
+                <button id="user-button" class="avatar-button" type="button"
+                        aria-expanded="false" aria-controls="user-menu"
+                        aria-label="Mon compte : {{ user.username }}">{{ user.username[:1] | upper }}</button>
+                <div id="user-menu" class="dropdown" hidden>
+                    <p class="dropdown-name">{{ user.username }}</p>
+                    <p class="dropdown-role">{{ "Administrateur" if user.role == "ADMIN" else "Membre" }}</p>
+                    {% if user.role == "ADMIN" %}
+                    <button type="button" class="dropdown-item" id="team-button">Équipe et invitations</button>
+                    {% endif %}
+                    <button type="button" class="dropdown-item danger" id="logout-button">Se déconnecter</button>
+                </div>
+            </div>
         </div>
     </header>
 

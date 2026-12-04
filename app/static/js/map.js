@@ -2,6 +2,7 @@ import * as maplibregl from "https://unpkg.com/maplibre-gl@6.21.0/dist/maplibre-
 import { fetchPanels } from "./api.js";
 import { isAddPanelMode, setupAddPanel } from "./add-panel.js";
 import { openPanelSheet } from "./panel-sheet.js";
+import { setupAccount } from "./team.js";
 import { COLORS, HALO_PAINT, LEGEND_ENTRIES, PANEL_PAINT } from "./panel-status.js";
 
 const SOURCE_ID = "panels";
@@ -179,4 +180,5 @@ map.on("moveend", () => {
 });
 
 setupLegend();
+setupAccount();
 setupAddPanel(map, maplibregl, refreshPanels, { beforeStart: unselect });

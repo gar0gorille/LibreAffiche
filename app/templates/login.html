@@ -1,0 +1,21 @@
+{% extends "auth_base.html" %}
+
+{% block title %}Connexion{% endblock %}
+{% block heading %}Connexion{% endblock %}
+{% block intro %}La carte de l'affichage libre de l'équipe.{% endblock %}
+{% block endpoint %}/auth/login{% endblock %}
+
+{% block fields %}
+<div class="field">
+    <label for="username">Nom d'utilisateur</label>
+    <input id="username" name="username" type="text" autocomplete="username"
+           autocapitalize="none" spellcheck="false" required>
+</div>
+<div class="field">
+    <label for="password">Mot de passe</label>
+    <input id="password" name="password" type="password" autocomplete="current-password" required>
+</div>
+{% endblock %}
+
+{% block submit %}Se connecter{% endblock %}
+{% block footer %}Pas encore de compte ? Demande un lien d'invitation à un administrateur.{% endblock %}

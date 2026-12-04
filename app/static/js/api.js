@@ -23,6 +23,12 @@ export async function requestJson(url, options = {}) {
         // Réponses d'erreur HTML ou corps vide : on garde le code HTTP.
     }
 
+    // Session expired or signed out elsewhere: back to the sign-in page.
+    // (Not for /auth/ calls: a wrong password also answers 401.)
+    if (response.status === 401 && !String(url).startsWith("/auth/")) {
+        window.location.assign("/login");
+    }
+
     if (!response.ok) {
         const detail = data?.detail;
         const message = typeof detail === "string"
@@ -73,6 +79,31 @@ export function createPanel(panel) {
 export function updatePanel(panelId, changes) {
     // PATCH: only the fields present in `changes` are modified.
     return requestJson(`/panels/${encodeURIComponent(String(panelId))}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(changes),
+    });
+}
+
+/* ---------------- Account and team ---------------- */
+export function logout() {
+    return requestJson("/auth/logout", { method: "POST" });
+}
+
+export function createInvitation() {
+    return requestJson("/admin/invitations", { method: "POST" });
+}
+
+export function fetchInvitations() {
+    return requestJson("/admin/invitations");
+}
+
+export function fetchTeam() {
+    return requestJson("/admin/users");
+}
+
+export function updateUser(userId, changes) {
+    return requestJson(`/admin/users/${encodeURIComponent(userId)}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(changes),

@@ -458,6 +458,7 @@ function renderHistory(events, showAll) {
                             ${escapeHtml(relativeTime(event.created_at))}
                         </time>
                     </div>
+                    ${event.author ? `<p class="author">par ${escapeHtml(event.author)}</p>` : ""}
                     ${event.purpose ? `<p class="purpose">${escapeHtml(event.purpose)}</p>` : ""}
                     ${event.comment ? `<p>${escapeHtml(event.comment)}</p>` : ""}
                     ${event.photo_url ? `<span class="has-photo">Photo</span>` : ""}
