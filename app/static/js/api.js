@@ -70,6 +70,15 @@ export function createPanel(panel) {
     });
 }
 
+export function updatePanel(panelId, changes) {
+    // PATCH: only the fields present in `changes` are modified.
+    return requestJson(`/panels/${encodeURIComponent(String(panelId))}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(changes),
+    });
+}
+
 // Compatibilité avec les anciens imports venant de './api.js'.
 // Une seule implémentation des événements vit désormais dans panel-events.js.
 export { fetchPanelEvents, createPanelEvent } from "./panel-events.js";
