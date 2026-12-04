@@ -62,6 +62,13 @@ class PanelEvent(Base):
     # Only 2 photos are kept per panel (latest POSTER_ADDED + latest photo):
     # the others are set back to NULL and their files deleted.
     photo: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+    # Who created it. NULL for rows created before sign-in existed, or by
+    # imports. If the account is deleted, the row stays (SET NULL).
+    user_id: Mapped[str | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL")
+    )
+
     source_id: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     # Dans ce modèle, la source est obligatoire ; le repository utilise

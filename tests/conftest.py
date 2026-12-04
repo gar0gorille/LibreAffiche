@@ -3,12 +3,48 @@ from datetime import datetime, timezone
 import pytest
 from fastapi.testclient import TestClient
 
+from app.auth import get_optional_user
 from app.main import app
+
+FAKE_MEMBER = {
+    "id": "00000000-0000-0000-0000-00000000000a",
+    "username": "alice",
+    "role": "MEMBER",
+    "is_active": True,
+    "created_at": datetime(2026, 12, 1, tzinfo=timezone.utc),
+}
+FAKE_ADMIN = {**FAKE_MEMBER, "id": "00000000-0000-0000-0000-00000000000b",
+              "username": "bob", "role": "ADMIN"}
+
+
+def _client_as(user):
+    """TestClient where the signed-in user is `user` (None = signed out).
+
+    dependency_overrides replaces a dependency for the whole app: every
+    Depends(get_optional_user) receives `user`, without any real session.
+    get_current_user and require_admin build on it, so they follow.
+    """
+    app.dependency_overrides[get_optional_user] = lambda: user
+    return TestClient(app)
 
 
 @pytest.fixture
 def client():
-    return TestClient(app)
+    """Signed in as a regular member (most tests)."""
+    yield _client_as(FAKE_MEMBER)
+    app.dependency_overrides.clear()
+
+
+@pytest.fixture
+def admin_client():
+    yield _client_as(FAKE_ADMIN)
+    app.dependency_overrides.clear()
+
+
+@pytest.fixture
+def anonymous_client():
+    yield _client_as(None)
+    app.dependency_overrides.clear()
 
 
 @pytest.fixture

@@ -76,6 +76,12 @@ class Panel(Base):
         String(20), nullable=False, server_default=Access.UNKNOWN
     )
 
+    # Who created it. NULL for rows created before sign-in existed, or by
+    # imports. If the account is deleted, the row stays (SET NULL).
+    user_id: Mapped[str | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL")
+    )
+
     # Where the row comes from: "user" or the name of an imported dataset.
     source_id: Mapped[str | None] = mapped_column(Text)
     source: Mapped[str] = mapped_column(String(100), nullable=False)

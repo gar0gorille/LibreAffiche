@@ -46,6 +46,8 @@ class PanelEventResponse(BaseModel):
     purpose: str | None = None
     source_id: str | None
     source: str | None
+    # Username of whoever reported it; null for events before sign-in.
+    author: str | None = None
 
     # File name in the database; exclude=True keeps it out of the JSON.
     photo: str | None = Field(default=None, exclude=True)

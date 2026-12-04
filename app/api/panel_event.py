@@ -5,8 +5,9 @@ L'historique ne modifie pas ``panels.status``. Le dernier événement est
 rechargé par le repository des panneaux pour déterminer la couleur MapLibre.
 """
 
-from fastapi import APIRouter, File, HTTPException, Path, UploadFile, status
+from fastapi import APIRouter, Depends, File, HTTPException, Path, UploadFile, status
 
+from app.auth import get_current_user
 from app.repositories.panel import get_panel
 from app.repositories.panel_event import (
     add_panel_event,
@@ -51,6 +52,7 @@ def _ensure_panel_exists(panel_id: str) -> None:
 def create_panel_event(
     panel_event: PanelEventCreate,
     panel_id: str = Path(description="Identifiant du panneau concerné"),
+    user: dict = Depends(get_current_user),
 ):
     """Crée un signalement sur un panneau existant.
 
@@ -59,12 +61,14 @@ def create_panel_event(
     """
     _ensure_panel_exists(panel_id)
 
-    return add_panel_event(
+    event = add_panel_event(
         panel_id=panel_id,
         event_type=panel_event.event_type,
         comment=panel_event.comment,
         purpose=panel_event.purpose,
+        user_id=user["id"],
     )
+    return {**event, "author": user["username"]}
 
 
 @router.get(

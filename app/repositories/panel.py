@@ -97,6 +97,7 @@ def add_panel(
     place_type: str = "PANEL",
     legality: str = "UNKNOWN",
     access: str = "UNKNOWN",
+    user_id: str | None = None,
     source: str = "user",
     source_id: str | None = None,
 ):
@@ -146,6 +147,7 @@ def add_panel(
             place_type,
             legality,
             access,
+            user_id,
             source_id,
             source,
             commune_code
@@ -164,6 +166,7 @@ def add_panel(
             :place_type,
             :legality,
             :access,
+            :user_id,
             :source_id,
             :source,
             :commune_code
@@ -188,6 +191,7 @@ def add_panel(
                     "place_type": place_type,
                     "legality": legality,
                     "access": access,
+                    "user_id": user_id,
                     "source_id": source_id,
                     "source": source,
                     "commune_code": commune["code"],

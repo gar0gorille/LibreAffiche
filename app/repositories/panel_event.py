@@ -12,6 +12,7 @@ from app.storage import delete_photo
 VALID_EVENTS = set(get_args(EventType))
 
 # Columns returned for an event, shared by every query below.
+# (Prefix them with the table alias "e." where the query joins users.)
 EVENT_COLUMNS = """
     event_id,
     panel_id,
@@ -20,8 +21,16 @@ EVENT_COLUMNS = """
     comment,
     purpose,
     photo,
+    user_id,
     source_id,
     source
+"""
+
+# An event with the name of its author (NULL for old/imported events).
+SELECT_EVENTS = """
+    SELECT e.*, u.username AS author
+    FROM panel_events AS e
+    LEFT JOIN users AS u ON u.id = e.user_id
 """
 
 # Photo retention rule: per panel, keep only
@@ -65,6 +74,7 @@ def add_panel_event(
     event_type: str,
     comment: str | None = None,
     purpose: str | None = None,
+    user_id: str | None = None,
     source: str = "user",
     source_id: str | None = None,
 ):
@@ -88,6 +98,7 @@ def add_panel_event(
             event_type,
             comment,
             purpose,
+            user_id,
             source_id,
             source
         )
@@ -97,6 +108,7 @@ def add_panel_event(
             :event_type,
             :comment,
             :purpose,
+            :user_id,
             :source_id,
             :source
         )
@@ -112,6 +124,7 @@ def add_panel_event(
                 "event_type": event_type,
                 "comment": comment,
                 "purpose": purpose,
+                "user_id": user_id,
                 "source_id": source_id,
                 "source": source,
             },
@@ -154,7 +167,7 @@ def set_event_photo(panel_id: str, event_id: str, filename: str):
         )
         removed = _prune_photos(conn, panel_id)
         row = conn.execute(
-            text(f"SELECT {EVENT_COLUMNS} FROM panel_events WHERE event_id = :event_id"),
+            text(f"{SELECT_EVENTS} WHERE e.event_id = :event_id"),
             {"event_id": event_id},
         ).mappings().one()
 
@@ -171,10 +184,9 @@ def get_panel_history(panel_id: str):
     """
 
     query = text(f"""
-        SELECT {EVENT_COLUMNS}
-        FROM panel_events
-        WHERE panel_id = :panel_id
-        ORDER BY created_at ASC, event_id ASC
+        {SELECT_EVENTS}
+        WHERE e.panel_id = :panel_id
+        ORDER BY e.created_at ASC, e.event_id ASC
     """)
 
     with engine.connect() as conn:

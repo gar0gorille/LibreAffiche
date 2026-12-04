@@ -7,8 +7,9 @@ Séparation des responsabilités :
 - Pydantic valide les réponses avant de les transmettre au navigateur.
 """
 
-from fastapi import APIRouter, HTTPException, Path, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, status
 
+from app.auth import get_current_user
 from app.mappers.panel import panel_to_response, panels_to_feature_collection
 from app.repositories.panel import (
     add_panel,
@@ -33,7 +34,7 @@ router = APIRouter(prefix="/panels", tags=["panels"])
     status_code=status.HTTP_201_CREATED,
     summary="Créer un panneau",
 )
-def create_panel(panel: PanelCreate):
+def create_panel(panel: PanelCreate, user: dict = Depends(get_current_user)):
     """Ajoute un panneau et renvoie sa fiche détaillée.
 
     Le repository peut refuser la création dans deux situations métier :
@@ -56,6 +57,7 @@ def create_panel(panel: PanelCreate):
             place_type=panel.place_type,
             legality=panel.legality,
             access=panel.access,
+            user_id=user["id"],
         )
     except ValueError as exc:
         error = str(exc)

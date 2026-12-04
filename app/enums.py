@@ -44,3 +44,8 @@ def check_in(column: str, enum: type[StrEnum]) -> str:
     """Build the SQL of a CHECK constraint: "status IN ('EXISTS', 'GONE', ...)"."""
     values = ", ".join(f"'{member.value}'" for member in enum)
     return f"{column} IN ({values})"
+
+
+class UserRole(StrEnum):
+    MEMBER = "MEMBER"  # Sees the map, reports, adds and edits panels.
+    ADMIN = "ADMIN"    # Also invites people and manages the team.

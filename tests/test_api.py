@@ -11,6 +11,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from app.api import commune as commune_api
+from app.auth import get_current_user
 from app.api import panel as panel_api
 from app.api import panel_event as event_api
 
@@ -25,6 +26,10 @@ def client():
     app.include_router(commune_api.router)
     app.include_router(panel_api.router)
     app.include_router(event_api.router)
+    # Pretend someone is signed in (see tests/conftest.py).
+    app.dependency_overrides[get_current_user] = lambda: {
+        "id": "user-1", "username": "alice", "role": "MEMBER", "is_active": True,
+    }
     with TestClient(app) as http_client:
         yield http_client
 
