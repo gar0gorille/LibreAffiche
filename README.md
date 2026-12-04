@@ -1,6 +1,4 @@
-# LibreAffiche — Frontend corrigé et commenté
-
-Ce dossier contient les **6 fichiers JavaScript** et **1 CSS** corrigés, sans changer le contrat HTTP du backend déjà repris lors des étapes précédentes.
+# LibreAffiche
 
 ## Installation
 
