@@ -3,7 +3,7 @@
  * recent reports, and the two forms (report a poster / edit the place).
  */
 import { ApiError, fetchCommune, updatePanel } from "./api.js";
-import { createPanelEvent, fetchPanelEvents } from "./panel-events.js";
+import { createPanelEvent, fetchPanelEvents, uploadEventPhoto } from "./panel-events.js";
 import {
     ACCESS,
     LEGALITY,
@@ -20,7 +20,9 @@ import {
     escapeHtml,
     formatDate,
     nextId,
+    openLightbox,
     relativeTime,
+    shrinkPhoto,
     toast,
 } from "./ui.js";
 
@@ -142,6 +144,13 @@ export function openPanelSheet({ feature, refreshPanels, applyOptimistic, onClos
             purposeField.hidden = event.target.value !== "POSTER_ADDED";
         }
     });
+    const photoPicker = setupPhotoPicker(el.eventForm);
+
+    // Click on any photo thumbnail: open it full screen.
+    root.addEventListener("click", (event) => {
+        const thumb = event.target.closest(".photo-thumb");
+        if (thumb) openLightbox(thumb.dataset.photo, thumb.dataset.caption);
+    });
 
     el.eventForm.addEventListener("submit", async (event) => {
         event.preventDefault();
@@ -157,8 +166,9 @@ export function openPanelSheet({ feature, refreshPanels, applyOptimistic, onClos
         error.textContent = "";
         setBusy(button, true, "Envoi…");
 
+        let created;
         try {
-            await createPanelEvent(panel.id, {
+            created = await createPanelEvent(panel.id, {
                 event_type: eventType,
                 comment: form.elements.comment.value.trim() || null,
                 purpose: eventType === "POSTER_ADDED"
@@ -176,11 +186,27 @@ export function openPanelSheet({ feature, refreshPanels, applyOptimistic, onClos
 
         // Saved: colour the dot now, then reconcile with the server.
         applyOptimistic(panel.id, { latest_event_type: eventType });
-        toast("Signalement enregistré, merci !");
+
+        // The photo goes in a second request, once the event exists. If it
+        // fails, the report itself is still saved: say so, don't retry it.
+        const file = photoPicker.file();
+        let photoFailed = false;
+        if (file) {
+            if (!closed) button.textContent = "Envoi de la photo…";
+            try {
+                await uploadEventPhoto(panel.id, created.event_id, await shrinkPhoto(file));
+            } catch (failure) {
+                console.error("[panel-sheet] Photo refusée", failure);
+                photoFailed = true;
+            }
+        }
+        if (photoFailed) toast("Signalement enregistré, mais la photo n'a pas pu être envoyée.", "error");
+        else toast("Signalement enregistré, merci !");
         if (!closed) {
             panel.latest_event_type = eventType;
             panel.latest_event_created_at = new Date().toISOString();
             form.reset();
+            photoPicker.clear();
             purposeField.hidden = true;
             setBusy(button, false);
         }
@@ -255,6 +281,7 @@ function renderLayout(panel) {
     const capacityId = nextId("capacity");
     const purposeId = nextId("purpose");
     const commentId = nextId("comment");
+    const photoId = nextId("photo");
 
     return `
         <article class="panel-sheet">
@@ -302,6 +329,17 @@ function renderLayout(panel) {
                         <label for="${purposeId}">Sujet de l'affiche</label>
                         <input id="${purposeId}" name="purpose" type="text" maxlength="200"
                                placeholder="Ex. Meeting du 12 mai, programme…">
+                    </div>
+                    <div class="photo-field">
+                        <input id="${photoId}" class="photo-input" name="photo" type="file" accept="image/*">
+                        <label for="${photoId}" class="photo-drop">
+                            <span class="photo-drop-icon" aria-hidden="true"></span>
+                            <span><strong>Ajouter une photo</strong> <span class="optional">facultatif</span></span>
+                        </label>
+                        <div class="photo-preview" hidden>
+                            <img alt="Aperçu de la photo">
+                            <button type="button" class="photo-remove" aria-label="Retirer la photo">×</button>
+                        </div>
                     </div>
                     <div class="field">
                         <label for="${commentId}">Commentaire <span class="optional">facultatif</span></label>
@@ -360,14 +398,22 @@ function renderPoster(panel, events) {
     const date = latest?.created_at ?? panel.latest_event_created_at;
     const state = getPosterState(type);
 
+    // The server keeps at most 2 photos: the latest poster's, and the most
+    // recent one. Show each only once.
     const lastPoster = events?.findLast((event) => event.event_type === "POSTER_ADDED");
+    const latestPhoto = events?.findLast((event) => event.photo_url);
+    const statePhoto = latestPhoto && latestPhoto !== lastPoster ? latestPhoto : null;
+
     let posterInfo = "";
     if (lastPoster) {
         posterInfo = `
             <div class="last-poster">
-                <span class="eyebrow">Dernière affiche collée</span>
-                <strong>${escapeHtml(lastPoster.purpose || "Sujet non précisé")}</strong>
-                <small>${escapeHtml(formatDate(lastPoster.created_at))}</small>
+                <div>
+                    <span class="eyebrow">Dernière affiche collée</span>
+                    <strong>${escapeHtml(lastPoster.purpose || "Sujet non précisé")}</strong>
+                    <small>${escapeHtml(formatDate(lastPoster.created_at))}</small>
+                </div>
+                ${lastPoster.photo_url ? photoThumb(lastPoster) : ""}
             </div>`;
     } else if (events) {
         posterInfo = '<div class="last-poster empty">Aucune affiche collée signalée ici.</div>';
@@ -375,7 +421,9 @@ function renderPoster(panel, events) {
 
     return `
         <div class="poster-card" style="--state-color:${state.color}">
-            <span class="poster-swatch" aria-hidden="true"></span>
+            ${statePhoto
+                ? photoThumb(statePhoto, "large")
+                : '<span class="poster-swatch" aria-hidden="true"></span>'}
             <div>
                 <span class="eyebrow">État actuel</span>
                 <strong class="display">${escapeHtml(state.label)}</strong>
@@ -412,6 +460,7 @@ function renderHistory(events, showAll) {
                     </div>
                     ${event.purpose ? `<p class="purpose">${escapeHtml(event.purpose)}</p>` : ""}
                     ${event.comment ? `<p>${escapeHtml(event.comment)}</p>` : ""}
+                    ${event.photo_url ? `<span class="has-photo">Photo</span>` : ""}
                 </div>
             </li>`;
     }).join("");
@@ -423,6 +472,48 @@ function renderHistory(events, showAll) {
         : "";
 
     return `<ol class="timeline">${items}</ol>${toggle}`;
+}
+
+function photoThumb(event, size = "") {
+    const state = getPosterState(event.event_type);
+    const caption = `${state.label} · ${formatDate(event.created_at)}`;
+    return `
+        <button type="button" class="photo-thumb ${size}" style="--state-color:${state.color}"
+                data-photo="${escapeHtml(event.photo_url)}" data-caption="${escapeHtml(caption)}"
+                aria-label="Agrandir la photo : ${escapeHtml(caption)}">
+            <img src="${escapeHtml(event.photo_url)}" alt="" loading="lazy">
+        </button>`;
+}
+
+/** File input with a preview and a remove button. */
+function setupPhotoPicker(form) {
+    const input = form.querySelector(".photo-input");
+    const drop = form.querySelector(".photo-drop");
+    const preview = form.querySelector(".photo-preview");
+    const image = preview.querySelector("img");
+    let objectUrl = null;
+
+    function clear() {
+        input.value = "";
+        if (objectUrl) URL.revokeObjectURL(objectUrl); // Free the memory.
+        objectUrl = null;
+        image.removeAttribute("src");
+        preview.hidden = true;
+        drop.hidden = false;
+    }
+
+    input.addEventListener("change", () => {
+        const file = input.files?.[0];
+        if (!file) return clear();
+        if (objectUrl) URL.revokeObjectURL(objectUrl);
+        objectUrl = URL.createObjectURL(file);
+        image.src = objectUrl;
+        preview.hidden = false;
+        drop.hidden = true;
+    });
+    preview.querySelector(".photo-remove").addEventListener("click", clear);
+
+    return { file: () => input.files?.[0] ?? null, clear };
 }
 
 function setBusy(button, busy, label) {

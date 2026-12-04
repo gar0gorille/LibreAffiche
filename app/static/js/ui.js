@@ -88,3 +88,43 @@ export function toast(message, kind = "success") {
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => element.classList.remove("visible"), 3200);
 }
+
+/* ---------------------------------------------------------------
+ * Photos
+ * --------------------------------------------------------------- */
+
+/**
+ * Shrink a photo in the browser before upload (a phone photo is often
+ * 5-12 MB: too slow on mobile data). The server resizes to 512 px anyway.
+ * Returns a JPEG Blob, or the original file if the browser can't decode it
+ * (e.g. HEIC on Chrome): the server knows how to handle it.
+ */
+export async function shrinkPhoto(file, maxSide = 1280) {
+    try {
+        // Browsers apply the EXIF rotation when decoding.
+        const bitmap = await createImageBitmap(file);
+        const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.round(bitmap.width * scale);
+        canvas.height = Math.round(bitmap.height * scale);
+        canvas.getContext("2d").drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+        bitmap.close();
+        const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.85));
+        return blob ?? file;
+    } catch {
+        return file;
+    }
+}
+
+/** Full-screen view of a photo (the <dialog id="lightbox"> of map.html). */
+export function openLightbox(src, caption = "") {
+    const dialog = document.getElementById("lightbox");
+    if (!dialog) return;
+    dialog.querySelector("img").src = src;
+    dialog.querySelector("img").alt = caption;
+    dialog.querySelector("figcaption").textContent = caption;
+    dialog.showModal();
+}
+
+const lightbox = document.getElementById("lightbox");
+lightbox?.addEventListener("click", () => lightbox.close());

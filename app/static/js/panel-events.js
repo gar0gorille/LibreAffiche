@@ -24,3 +24,16 @@ export function createPanelEvent(panelId, panelEvent) {
         body: JSON.stringify(panelEvent),
     });
 }
+
+/**
+ * PUT /panels/{id}/events/{event_id}/photo, as multipart/form-data.
+ * No Content-Type header: the browser sets it, with the multipart boundary.
+ */
+export function uploadEventPhoto(panelId, eventId, photo, filename = "photo.jpg") {
+    const body = new FormData();
+    body.append("photo", photo, filename);
+    return requestJson(
+        `${eventsUrl(panelId)}${encodeURIComponent(String(eventId))}/photo`,
+        { method: "PUT", body },
+    );
+}

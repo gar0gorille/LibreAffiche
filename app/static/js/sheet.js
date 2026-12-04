@@ -59,7 +59,8 @@ function runOnClose() {
 
 closeButton.addEventListener("click", closeSheet);
 document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") closeSheet();
+    // An open <dialog> (photo viewer) handles its own Escape first.
+    if (event.key === "Escape" && !document.querySelector("dialog[open]")) closeSheet();
 });
 
 /* Mobile: tap the handle to expand to full height, swipe it down to close. */
