@@ -1,4 +1,4 @@
-import * as maplibregl from "https://unpkg.com/maplibre-gl@^6.11.2/dist/maplibre-gl.mjs";
+import * as maplibregl from "https://unpkg.com/maplibre-gl@6.21.0/dist/maplibre-gl.mjs";
 import { fetchPanels } from "./api.js";
 import { setupAddPanel, isAddPanelMode } from "./add-panel.js";
 import { PANEL_COLOR_EXPRESSION, PANEL_STATUSES, UNKNOWN_STATUS } from "./panel-status.js";

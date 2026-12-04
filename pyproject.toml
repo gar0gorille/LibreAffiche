@@ -1,7 +1,34 @@
+[project]
+name = "libreaffiche"
+version = "0.1.0"
+description = "Carte collaborative des panneaux d'affichage libre"
+readme = "README.md"
+requires-python = ">=3.11"
+# Only the packages our code imports directly. uv resolves their own
+# dependencies and pins exact versions in uv.lock.
 dependencies = [
-    "openai",
-    "pydantic",
-    "pyyaml",
-    "playwright",
-    "google-api-python-client",
+    "alembic>=1.20.0",
+    "fastapi>=0.142.2",
+    "geoalchemy2>=0.20.0",
+    "jinja2>=3.1",
+    "psycopg[binary]>=3.3.6",
+    "pydantic>=2.13.5",
+    "sqlalchemy>=2.1.3",
+    "uvicorn>=0.54.0",
 ]
+
+[dependency-groups]
+# Installed by default with `uv sync`. Needed to run the tests.
+dev = [
+    "httpx2>=2.13.1",  # required by fastapi.testclient.TestClient
+    "pytest>=9.1.1",
+]
+# Only for the one-off import scripts in scripts/ (heavy: GDAL, numpy...).
+# Install with: uv sync --group scripts
+scripts = [
+    "geopandas>=1.2.0",
+    "shapely>=2.1.2",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

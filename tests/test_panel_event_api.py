@@ -1,5 +1,20 @@
 from datetime import datetime, timezone
 
+import pytest
+
+
+@pytest.fixture(autouse=True)
+def panel_exists(monkeypatch, fake_panel):
+    """The event routes first check the panel exists (get_panel).
+
+    Without this mock, that check would query the real database.
+    autouse=True applies it to every test in this file.
+    """
+    monkeypatch.setattr(
+        "app.api.panel_event.get_panel",
+        lambda panel_id: fake_panel,
+    )
+
 
 PANEL_ID = "e7abc4fe-02ac-41c2-89bf-a94eaabbcfb5"
 EVENT_ID = "e2da61be-cd79-45c0-a776-fbd66fb2911c"

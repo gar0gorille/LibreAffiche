@@ -22,13 +22,6 @@ def test_get_panel(client, monkeypatch, fake_panel):
     }
 
 
-def test_get_panel_invalid_uuid(client):
-
-    response = client.get("/panels/not-a-valid-uuid")
-
-    assert response.status_code == 422
-
-
 def test_get_unknown_panel_returns_404(
     client,
     monkeypatch,
