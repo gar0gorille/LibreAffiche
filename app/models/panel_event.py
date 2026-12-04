@@ -57,6 +57,11 @@ class PanelEvent(Base):
     # What the poster is about ("Meeting 12 mai", "Programme"...).
     # Mostly useful on POSTER_ADDED events; free text for now.
     purpose: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+    # File name of the photo in app.storage.PHOTO_DIR, or NULL.
+    # Only 2 photos are kept per panel (latest POSTER_ADDED + latest photo):
+    # the others are set back to NULL and their files deleted.
+    photo: Mapped[str | None] = mapped_column(Text, nullable=True)
     source_id: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     # Dans ce modèle, la source est obligatoire ; le repository utilise

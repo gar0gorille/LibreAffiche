@@ -5,11 +5,21 @@ L'historique ne modifie pas ``panels.status``. Le dernier événement est
 rechargé par le repository des panneaux pour déterminer la couleur MapLibre.
 """
 
-from fastapi import APIRouter, HTTPException, Path, status
+from fastapi import APIRouter, File, HTTPException, Path, UploadFile, status
 
 from app.repositories.panel import get_panel
-from app.repositories.panel_event import add_panel_event, get_panel_history
+from app.repositories.panel_event import (
+    add_panel_event,
+    get_panel_history,
+    set_event_photo,
+)
 from app.schemas.panel_event import PanelEventCreate, PanelEventResponse
+from app.storage import (
+    MAX_UPLOAD_BYTES,
+    InvalidPhotoError,
+    delete_photo,
+    save_photo,
+)
 
 
 router = APIRouter(prefix="/panels/{panel_id}/events", tags=["events"])
@@ -73,3 +83,52 @@ def read_panel_event_history(
     """
     _ensure_panel_exists(panel_id)
     return get_panel_history(panel_id)
+
+
+@router.put(
+    "/{event_id}/photo",
+    response_model=PanelEventResponse,
+    summary="Ajouter (ou remplacer) la photo d'un signalement",
+)
+def upload_event_photo(
+    panel_id: str = Path(description="Identifiant du panneau concerné"),
+    event_id: str = Path(description="Identifiant du signalement"),
+    photo: UploadFile = File(description="Image (JPEG, PNG, WebP, HEIC...)"),
+):
+    """Envoi en ``multipart/form-data`` avec un champ ``photo``.
+
+    L'image est réduite à 512 px, convertie en WebP et nettoyée de ses
+    métadonnées (position GPS...). Par panneau, seules 2 photos sont gardées :
+    celle de la dernière affiche collée et la plus récente.
+
+    - fichier trop lourd : 413 ;
+    - fichier qui n'est pas une image : 422 ;
+    - panneau ou signalement inexistant : 404.
+
+    A plain ``def`` (not ``async def``) on purpose: reading the file and
+    Pillow's processing are slow, blocking work. FastAPI runs plain ``def``
+    routes in a thread pool, so other requests are not blocked meanwhile.
+    """
+    # Read at most one byte more than allowed: enough to know it's too big,
+    # without loading a huge file in memory.
+    data = photo.file.read(MAX_UPLOAD_BYTES + 1)
+    if len(data) > MAX_UPLOAD_BYTES:
+        raise HTTPException(
+            status_code=status.HTTP_413_CONTENT_TOO_LARGE,
+            detail=f"Photo trop lourde (max {MAX_UPLOAD_BYTES // (1024 * 1024)} Mo)",
+        )
+
+    try:
+        filename = save_photo(data)
+    except InvalidPhotoError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    event = set_event_photo(panel_id=panel_id, event_id=event_id, filename=filename)
+    if event is None:
+        delete_photo(filename)  # Nothing points to it: don't leave it behind.
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Event not found",
+        )
+
+    return event

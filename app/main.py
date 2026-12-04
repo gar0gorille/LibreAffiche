@@ -8,6 +8,7 @@ from fastapi.templating import Jinja2Templates
 from app.api.panel import router as panel_router
 from app.api.panel_event import router as panel_event_router
 from app.api.commune import router as commune_router
+from app.storage import PHOTO_DIR, PHOTO_URL_PREFIX
 
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -30,6 +31,15 @@ app.mount(
     "/static",
     StaticFiles(directory=BASE_DIR / "static"),
     name="static",
+)
+
+
+# Uploaded photos (see app/storage.py). The folder must exist at startup.
+PHOTO_DIR.mkdir(parents=True, exist_ok=True)
+app.mount(
+    PHOTO_URL_PREFIX,
+    StaticFiles(directory=PHOTO_DIR),
+    name="photos",
 )
 
 

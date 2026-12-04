@@ -3,7 +3,9 @@
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, computed_field
+
+from app.storage import photo_url
 
 
 # IMPORTANT : ces valeurs sont échangées telles quelles entre l'API et le JS.
@@ -44,3 +46,12 @@ class PanelEventResponse(BaseModel):
     purpose: str | None = None
     source_id: str | None
     source: str | None
+
+    # File name in the database; exclude=True keeps it out of the JSON.
+    photo: str | None = Field(default=None, exclude=True)
+
+    @computed_field
+    @property
+    def photo_url(self) -> str | None:
+        """What the browser needs: "/photos/<name>.webp", or null."""
+        return photo_url(self.photo)
